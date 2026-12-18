@@ -1,0 +1,79 @@
+
+import math
+
+class Fluid:
+    def __init__(self, name, temperature, mass_flow, cp):
+        self.name = name
+        self.temperature = temperature
+        self.mass_flow = mass_flow
+        self.cp = cp
+
+    def heat_capacity_rate(self):
+        return self.mass_flow * self.cp
+
+
+class HeatExchanger:
+    def __init__(self, hot_fluid, cold_fluid, UA):
+        self.hot = hot_fluid
+        self.cold = cold_fluid
+        self.UA = UA
+
+    def calculate_NTU(self):
+        Ch = self.hot.heat_capacity_rate()
+        Cc = self.cold.heat_capacity_rate()
+        return self.UA / min(Ch, Cc)
+
+    def calculate_effectiveness(self):
+        Ch = self.hot.heat_capacity_rate()
+        Cc = self.cold.heat_capacity_rate()
+
+        Cmin = min(Ch, Cc)
+        Cmax = max(Ch, Cc)
+        Cr = Cmin / Cmax
+        NTU = self.calculate_NTU()
+
+        if abs(Cr - 1) < 1e-9:
+            return NTU / (1 + NTU)
+
+        return (1 - math.exp(-NTU * (1 - Cr))) / (
+            1 - Cr * math.exp(-NTU * (1 - Cr))
+        )
+
+    def calculate_heat(self):
+        Ch = self.hot.heat_capacity_rate()
+        Cc = self.cold.heat_capacity_rate()
+
+        Cmin = min(Ch, Cc)
+        delta_T = self.hot.temperature - self.cold.temperature
+
+        Qmax = Cmin * delta_T
+        return self.calculate_effectiveness() * Qmax
+
+    def calculate_outlet_temperatures(self):
+        Q = self.calculate_heat()
+        Ch = self.hot.heat_capacity_rate()
+        Cc = self.cold.heat_capacity_rate()
+
+        Th_out = self.hot.temperature - Q / Ch
+        Tc_out = self.cold.temperature + Q / Cc
+
+        return Th_out, Tc_out
+
+
+hot = Fluid("Hot fluid", 80, 0.2, 4180)
+cold = Fluid("Cold fluid", 20, 0.3, 4180)
+
+exchanger = HeatExchanger(hot, cold, 1000)
+
+Q = exchanger.calculate_heat()
+NTU = exchanger.calculate_NTU()
+eff = exchanger.calculate_effectiveness()
+Th_out, Tc_out = exchanger.calculate_outlet_temperatures()
+
+print("HEAT EXCHANGER SIMULATION")
+print("-------------------------")
+print(f"NTU: {NTU:.3f}")
+print(f"Effectiveness: {eff:.3f}")
+print(f"Heat transferred: {Q:.2f} W")
+print(f"Hot outlet temperature: {Th_out:.2f} C")
+print(f"Cold outlet temperature: {Tc_out:.2f} C")
