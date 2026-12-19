@@ -100,3 +100,56 @@ plt.grid(True)
 plt.savefig("temperature_distribution.png")
 
 plt.show()
+
+# GRAPH 2: Effectiveness vs NTU
+
+Ch = hot.heat_capacity_rate()
+Cc = cold.heat_capacity_rate()
+
+Cmin = min(Ch, Cc)
+Cmax = max(Ch, Cc)
+
+Cr = Cmin / Cmax
+
+ntu_values = [i * 0.05 for i in range(1, 101)]
+effectiveness_values = []
+
+for n in ntu_values:
+
+    if abs(Cr - 1) < 1e-9:
+        epsilon = n / (1 + n)
+    else:
+        epsilon = (
+            1 - math.exp(-n * (1 - Cr))
+        ) / (
+            1 - Cr * math.exp(-n * (1 - Cr))
+        )
+
+    effectiveness_values.append(epsilon)
+
+plt.figure(figsize=(8, 5))
+
+plt.plot(
+    ntu_values,
+    effectiveness_values,
+    'g-',
+    label='Effectiveness'
+)
+
+plt.scatter(
+    [NTU],
+    [eff],
+    color='red',
+    label='Operating Point'
+)
+
+plt.xlabel('NTU')
+plt.ylabel('Effectiveness')
+plt.title('Effectiveness vs NTU')
+plt.legend()
+plt.grid(True)
+
+plt.savefig("effectiveness_ntu.png")
+plt.show()
+
+print("Second graph generated successfully!")
