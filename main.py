@@ -1,4 +1,4 @@
-
+import matplotlib.pyplot as plt
 import math
 
 class Fluid:
@@ -77,3 +77,26 @@ print(f"Effectiveness: {eff:.3f}")
 print(f"Heat transferred: {Q:.2f} W")
 print(f"Hot outlet temperature: {Th_out:.2f} C")
 print(f"Cold outlet temperature: {Tc_out:.2f} C")
+print(f"Cold outlet temperature: {Tc_out:.2f} C")
+
+# Temperature Distribution Graph
+
+x = [0, 1]
+
+hot_temp = [hot.temperature, Th_out]
+cold_temp = [Tc_out, cold.temperature]
+
+plt.figure(figsize=(8, 5))
+
+plt.plot(x, hot_temp, 'r-o', label='Hot Fluid')
+plt.plot(x, cold_temp, 'b-o', label='Cold Fluid')
+
+plt.xlabel("Heat Exchanger Length")
+plt.ylabel("Temperature (°C)")
+plt.title("Counter-Flow Heat Exchanger")
+plt.legend()
+plt.grid(True)
+
+plt.savefig("temperature_distribution.png")
+
+plt.show()
