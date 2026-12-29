@@ -1,155 +1,116 @@
-import matplotlib.pyplot as plt
+"""Heat Exchanger Simulation - OOP core model.
+
+Implements the Effectiveness-NTU method for parallel-flow and
+counter-flow heat exchangers.
+"""
+from dataclasses import dataclass
 import math
 
-class Fluid:
-    def __init__(self, name, temperature, mass_flow, cp):
-        self.name = name
-        self.temperature = temperature
-        self.mass_flow = mass_flow
-        self.cp = cp
 
-    def heat_capacity_rate(self):
-        return self.mass_flow * self.cp
+@dataclass
+class Fluid:
+    name: str
+    inlet_temperature: float  # deg C
+    mass_flow_rate: float    # kg/s
+    specific_heat: float     # J/(kg.K)
+
+    def __post_init__(self):
+        if self.mass_flow_rate <= 0:
+            raise ValueError("Mass flow rate must be positive.")
+        if self.specific_heat <= 0:
+            raise ValueError("Specific heat must be positive.")
+
+    @property
+    def heat_capacity_rate(self) -> float:
+        return self.mass_flow_rate * self.specific_heat
 
 
 class HeatExchanger:
-    def __init__(self, hot_fluid, cold_fluid, UA):
+    def __init__(self, hot_fluid: Fluid, cold_fluid: Fluid,
+                 UA: float, arrangement: str = "counter"):
+        if hot_fluid.inlet_temperature <= cold_fluid.inlet_temperature:
+            raise ValueError("Hot-fluid inlet temperature must exceed cold-fluid inlet temperature.")
+        if UA <= 0:
+            raise ValueError("UA must be positive.")
+        if arrangement not in ("counter", "parallel"):
+            raise ValueError("Arrangement must be 'counter' or 'parallel'.")
         self.hot = hot_fluid
         self.cold = cold_fluid
-        self.UA = UA
+        self.UA = float(UA)
+        self.arrangement = arrangement
 
-    def calculate_NTU(self):
-        Ch = self.hot.heat_capacity_rate()
-        Cc = self.cold.heat_capacity_rate()
-        return self.UA / min(Ch, Cc)
+    @property
+    def Cmin(self):
+        return min(self.hot.heat_capacity_rate, self.cold.heat_capacity_rate)
 
-    def calculate_effectiveness(self):
-        Ch = self.hot.heat_capacity_rate()
-        Cc = self.cold.heat_capacity_rate()
+    @property
+    def Cmax(self):
+        return max(self.hot.heat_capacity_rate, self.cold.heat_capacity_rate)
 
-        Cmin = min(Ch, Cc)
-        Cmax = max(Ch, Cc)
-        Cr = Cmin / Cmax
-        NTU = self.calculate_NTU()
+    @property
+    def capacity_ratio(self):
+        return self.Cmin / self.Cmax
 
-        if abs(Cr - 1) < 1e-9:
-            return NTU / (1 + NTU)
+    @property
+    def NTU(self):
+        return self.UA / self.Cmin
 
-        return (1 - math.exp(-NTU * (1 - Cr))) / (
-            1 - Cr * math.exp(-NTU * (1 - Cr))
-        )
+    @property
+    def effectiveness(self):
+        ntu = self.NTU
+        cr = self.capacity_ratio
+        if self.arrangement == "parallel":
+            return (1.0 - math.exp(-ntu * (1.0 + cr))) / (1.0 + cr)
+        if abs(cr - 1.0) < 1e-10:
+            return ntu / (1.0 + ntu)
+        e = math.exp(-ntu * (1.0 - cr))
+        return (1.0 - e) / (1.0 - cr * e)
 
-    def calculate_heat(self):
-        Ch = self.hot.heat_capacity_rate()
-        Cc = self.cold.heat_capacity_rate()
+    @property
+    def maximum_heat_transfer(self):
+        delta_t = self.hot.inlet_temperature - self.cold.inlet_temperature
+        return self.Cmin * delta_t
 
-        Cmin = min(Ch, Cc)
-        delta_T = self.hot.temperature - self.cold.temperature
+    @property
+    def heat_transfer_rate(self):
+        return self.effectiveness * self.maximum_heat_transfer
 
-        Qmax = Cmin * delta_T
-        return self.calculate_effectiveness() * Qmax
+    @property
+    def outlet_temperatures(self):
+        q = self.heat_transfer_rate
+        th_out = self.hot.inlet_temperature - q / self.hot.heat_capacity_rate
+        tc_out = self.cold.inlet_temperature + q / self.cold.heat_capacity_rate
+        return th_out, tc_out
 
-    def calculate_outlet_temperatures(self):
-        Q = self.calculate_heat()
-        Ch = self.hot.heat_capacity_rate()
-        Cc = self.cold.heat_capacity_rate()
+    def results(self):
+        th_out, tc_out = self.outlet_temperatures
+        return {
+            "arrangement": self.arrangement,
+            "NTU": self.NTU,
+            "capacity_ratio": self.capacity_ratio,
+            "effectiveness": self.effectiveness,
+            "Q_max_W": self.maximum_heat_transfer,
+            "Q_W": self.heat_transfer_rate,
+            "hot_outlet_C": th_out,
+            "cold_outlet_C": tc_out,
+        }
 
-        Th_out = self.hot.temperature - Q / Ch
-        Tc_out = self.cold.temperature + Q / Cc
 
-        return Th_out, Tc_out
+def demo():
+    hot = Fluid("Hot fluid", 80.0, 0.2, 4180.0)
+    cold = Fluid("Cold fluid", 20.0, 0.3, 4180.0)
+    for mode in ("counter", "parallel"):
+        hx = HeatExchanger(hot, cold, UA=1000.0, arrangement=mode)
+        r = hx.results()
+        print(f"\n{mode.upper()}-FLOW HEAT EXCHANGER")
+        print("-" * 34)
+        print(f"NTU: {r['NTU']:.3f}")
+        print(f"Capacity ratio (Cr): {r['capacity_ratio']:.3f}")
+        print(f"Effectiveness: {r['effectiveness']:.3f}")
+        print(f"Heat transferred: {r['Q_W']:.2f} W")
+        print(f"Hot outlet temperature: {r['hot_outlet_C']:.2f} °C")
+        print(f"Cold outlet temperature: {r['cold_outlet_C']:.2f} °C")
 
 
-hot = Fluid("Hot fluid", 80, 0.2, 4180)
-cold = Fluid("Cold fluid", 20, 0.3, 4180)
-
-exchanger = HeatExchanger(hot, cold, 1000)
-
-Q = exchanger.calculate_heat()
-NTU = exchanger.calculate_NTU()
-eff = exchanger.calculate_effectiveness()
-Th_out, Tc_out = exchanger.calculate_outlet_temperatures()
-
-print("HEAT EXCHANGER SIMULATION")
-print("-------------------------")
-print(f"NTU: {NTU:.3f}")
-print(f"Effectiveness: {eff:.3f}")
-print(f"Heat transferred: {Q:.2f} W")
-print(f"Hot outlet temperature: {Th_out:.2f} C")
-print(f"Cold outlet temperature: {Tc_out:.2f} C")
-print(f"Cold outlet temperature: {Tc_out:.2f} C")
-
-# Temperature Distribution Graph
-
-x = [0, 1]
-
-hot_temp = [hot.temperature, Th_out]
-cold_temp = [Tc_out, cold.temperature]
-
-plt.figure(figsize=(8, 5))
-
-plt.plot(x, hot_temp, 'r-o', label='Hot Fluid')
-plt.plot(x, cold_temp, 'b-o', label='Cold Fluid')
-
-plt.xlabel("Heat Exchanger Length")
-plt.ylabel("Temperature (°C)")
-plt.title("Counter-Flow Heat Exchanger")
-plt.legend()
-plt.grid(True)
-
-plt.savefig("temperature_distribution.png")
-
-plt.show()
-
-# GRAPH 2: Effectiveness vs NTU
-
-Ch = hot.heat_capacity_rate()
-Cc = cold.heat_capacity_rate()
-
-Cmin = min(Ch, Cc)
-Cmax = max(Ch, Cc)
-
-Cr = Cmin / Cmax
-
-ntu_values = [i * 0.05 for i in range(1, 101)]
-effectiveness_values = []
-
-for n in ntu_values:
-
-    if abs(Cr - 1) < 1e-9:
-        epsilon = n / (1 + n)
-    else:
-        epsilon = (
-            1 - math.exp(-n * (1 - Cr))
-        ) / (
-            1 - Cr * math.exp(-n * (1 - Cr))
-        )
-
-    effectiveness_values.append(epsilon)
-
-plt.figure(figsize=(8, 5))
-
-plt.plot(
-    ntu_values,
-    effectiveness_values,
-    'g-',
-    label='Effectiveness'
-)
-
-plt.scatter(
-    [NTU],
-    [eff],
-    color='red',
-    label='Operating Point'
-)
-
-plt.xlabel('NTU')
-plt.ylabel('Effectiveness')
-plt.title('Effectiveness vs NTU')
-plt.legend()
-plt.grid(True)
-
-plt.savefig("effectiveness_ntu.png")
-plt.show()
-
-print("Second graph generated successfully!")
+if __name__ == "__main__":
+    demo()

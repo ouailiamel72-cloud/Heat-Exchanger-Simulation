@@ -1,84 +1,132 @@
-
 # Heat Exchanger Simulation
 
-## 1. Introduction
+An Object-Oriented Python project for thermal analysis of heat exchangers using the **Effectiveness–NTU method**.
 
-This project presents a numerical simulation of a counter-flow heat exchanger using Python and Object-Oriented Programming (OOP).
+## Features
 
-A heat exchanger is a physical system that transfers thermal energy between two fluids at different temperatures without mixing them.
+- Calculates heat-capacity rates, NTU, capacity ratio and effectiveness.
+- Predicts heat-transfer rate and both outlet temperatures.
+- Supports **counter-flow** and **parallel-flow** configurations.
+- Interactive Streamlit dashboard with adjustable physical parameters.
+- Two plots: effectiveness versus NTU, and heat-transfer rate versus UA.
+- Side-by-side comparison of both flow arrangements.
 
-## 2. Objectives
+## Project structure
 
-- Calculate the heat transfer rate.
-- Determine the outlet temperatures of both fluids.
-- Calculate the Number of Transfer Units (NTU).
-- Calculate the heat exchanger effectiveness.
-- Apply Object-Oriented Programming concepts.
+```text
+Heat-Exchanger-Simulation/
+├── main.py              # OOP physical model and command-line example
+├── app.py               # Interactive Streamlit dashboard and graphs
+├── requirements.txt     # Required Python packages
+├── test_simulation.py   # Basic model tests
+└── README.md            # Project documentation
+```
 
-## 3. Physical Model
+## Physical model
 
-The simulation is based on the Effectiveness-NTU method for a counter-flow heat exchanger.
+Heat-capacity rate:
 
-### Main equations
+\[
+C = \dot{m} c_p
+\]
 
-Heat capacity rate:
+Minimum and maximum heat-capacity rates:
 
-C = m_dot * Cp
+\[
+C_{\min}=\min(C_h,C_c), \qquad C_{\max}=\max(C_h,C_c)
+\]
 
 Number of Transfer Units:
 
-NTU = UA / Cmin
+\[
+NTU = \frac{UA}{C_{\min}}
+\]
 
-Heat transfer rate:
+Capacity ratio:
 
-Q = epsilon * Qmax
+\[
+C_r=\frac{C_{\min}}{C_{\max}}
+\]
 
-Maximum heat transfer:
+Maximum heat-transfer rate:
 
-Qmax = Cmin * (Th,in - Tc,in)
+\[
+Q_{\max}=C_{\min}(T_{h,in}-T_{c,in})
+\]
 
-## 4. Initial Parameters
+Actual heat-transfer rate:
 
-| Parameter | Hot Fluid | Cold Fluid |
-|---|---:|---:|
-| Inlet temperature | 80 °C | 20 °C |
-| Mass flow rate | 0.2 kg/s | 0.3 kg/s |
-| Specific heat | 4180 J/kg.K | 4180 J/kg.K |
+\[
+Q=\varepsilon Q_{\max}
+\]
 
-Overall heat transfer conductance:
+For counter-flow:
 
-UA = 1000 W/K
+\[
+\varepsilon =
+\frac{1-\exp[-NTU(1-C_r)]}
+{1-C_r\exp[-NTU(1-C_r)]}
+\]
 
-## 5. Object-Oriented Programming
+For the special case \(C_r=1\), counter-flow effectiveness is:
 
-The program contains two main classes:
+\[
+\varepsilon=\frac{NTU}{1+NTU}
+\]
 
-- Fluid: Represents the hot and cold fluids.
-- HeatExchanger: Models the heat exchanger and performs thermal calculations.
+For parallel-flow:
 
-## 6. Results
+\[
+\varepsilon =
+\frac{1-\exp[-NTU(1+C_r)]}{1+C_r}
+\]
 
-The program calculates:
+Outlet temperatures:
 
-- NTU
-- Heat exchanger effectiveness
-- Heat transfer rate
-- Hot fluid outlet temperature
-- Cold fluid outlet temperature
+\[
+T_{h,out}=T_{h,in}-\frac{Q}{C_h}
+\]
 
-## 7. Assumptions
+\[
+T_{c,out}=T_{c,in}+\frac{Q}{C_c}
+\]
+
+## Run the project
+
+Install Python 3, then install the dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Run the numerical example:
+
+```bash
+python main.py
+```
+
+Launch the interactive dashboard:
+
+```bash
+streamlit run app.py
+```
+
+The dashboard lets the user change inlet temperatures, mass flow rates, specific heat capacities, UA and flow arrangement. The results and graphs update automatically.
+
+## Run tests
+
+```bash
+python -m unittest test_simulation.py
+```
+
+## Model assumptions
 
 - Steady-state operation.
 - No heat losses to the surroundings.
-- Constant specific heat capacity.
-- Counter-flow configuration.
+- Constant specific heat capacity for each fluid.
+- Constant overall heat-transfer conductance \(UA\).
+- Both fluids remain in their intended hot/cold roles.
 
-## 8. Technologies
+## Author
 
-- Python 3
-- Math library
-- Object-Oriented Programming
-
-## 9. Author
-
-L3 Physics - Energy Speciality
+L3 Physics — Energy Speciality
